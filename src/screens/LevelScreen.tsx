@@ -22,7 +22,7 @@ interface Props { save: Save; dept: number; part: number; onSolve: (outcome: Out
 /** One part of one machine: the machine on top, the job and the editor below. Solve it and the part above starts to work. */
 export function LevelScreen({ save, dept, part, onSolve, onBack }: Props) {
   const d = DEPTS[dept], lv = d?.levels[part];
-  if (!d || !lv) return <p className="muted" style={{ padding: 40 }}>That part does not exist. <a href="#/machine">Back to the Works</a></p>;
+  if (!d || !lv) return <p className="muted" style={{ padding: 40 }}>That part does not exist. <a href="/machine">Back to the Works</a></p>;
   const marks = marksOf(save, dept);
   if (marks[part] === 'locked') {
     return (
@@ -133,8 +133,8 @@ function Panel({ save, dept, part, onSolve, onBack }: Props) {
           <div className="note"><b>Worth remembering</b>{lv.tip}</div>
           <details className="ref"><summary>Reference solution</summary><pre>{lv.solution}</pre></details>
           {next !== null
-            ? <a className="btn primary mc-next" href={`#/machine/${d.id}/${next + 1}`}>Next: {d.levels[next].title} <Icon name="arrow" size={17} /></a>
-            : <a className="btn primary mc-next" href={report.deptComplete && !report.allOnline ? '#/machine' : '#/machine'}>{report.allOnline ? 'See the whole Works' : 'Back to the Works'} <Icon name="arrow" size={17} /></a>}
+            ? <a className="btn primary mc-next" href={`/machine/${d.id}/${next + 1}`}>Next: {d.levels[next].title} <Icon name="arrow" size={17} /></a>
+            : <a className="btn primary mc-next" href={report.deptComplete && !report.allOnline ? '/machine' : '/machine'}>{report.allOnline ? 'See the whole Works' : 'Back to the Works'} <Icon name="arrow" size={17} /></a>}
         </div>
       )}
 
@@ -193,7 +193,7 @@ function Panel({ save, dept, part, onSolve, onBack }: Props) {
       <div className="dock">
         <div className="actions">
           {report
-            ? <a className="btn primary run" href={next !== null ? `#/machine/${d.id}/${next + 1}` : '#/machine'}>{next !== null ? 'Next part' : 'Back to the Works'} <Icon name="arrow" size={17} /></a>
+            ? <a className="btn primary run" href={next !== null ? `/machine/${d.id}/${next + 1}` : '/machine'}>{next !== null ? 'Next part' : 'Back to the Works'} <Icon name="arrow" size={17} /></a>
             : (
               <>
                 <button className="btn ghost" onClick={nextHint} disabled={hints >= lv.hints.length} aria-label="Reveal the next hint"><Icon name="hint" size={17} /> {hints}/{lv.hints.length}</button>
