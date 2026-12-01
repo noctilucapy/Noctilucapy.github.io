@@ -197,3 +197,11 @@ html.editing .level .output .mc-full{display:none}
 
 /* Record */
 .stat.wide{grid-column:1/-1}
+
+/* 404 */
+.notfound .page-title{padding-top:18px}
+.nf-stage .mc-art{max-height:240px}
+.nf-path{max-width:50%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-transform:none;letter-spacing:.04em}
+.nf-actions{margin-top:6px}
+.nf-actions .btn{width:100%}
+a.btn.ghost{text-decoration:none}
