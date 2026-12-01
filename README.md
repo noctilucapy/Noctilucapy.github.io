@@ -73,6 +73,12 @@ Add a challenge in `src/curriculum/*.ts`, then run `npm run verify` to bake its 
 
 A free scratchpad for any Python. Optional `input()` lines, a console, example snippets, and your code is saved on the device. Nothing there changes your depth or XP.
 
+## Machine (the project game)
+
+**The Sunken Works** is a second way to practise: one drowned company of nine departments (Boiler Room, Sonar Deck, Conveyor Hall, Cold Stores, Tool Forge, Archive, Mind Foundry, Wire Loom, The Core) and 37 parts, from `print("hello")` to dynamic programming and game-tree search. Each part is a small Python job with hidden checks. While a part is waiting it is drawn bold; when your code passes, it switches on and its SVG animation starts. Hints and stories are thought bubbles, after Machinarium.
+
+It shares the engine with descents: every first solve updates depth, concept mastery, XP and streak (at 0.6 weight), and a department whose concepts are due for review starts to rust, with a one tap Service that opens a focused descent. Progress is stored in the main save, so Backup and Reset cover it. Run `npm run verify:machine` after editing `src/machine/levels-*.ts`.
+
 ## Install on your phone
 
 Open the site in Safari, tap **Share**, then **Add to Home Screen**. On Android, Chrome offers **Install**. It launches full screen with the Noctiluca icon and no browser bars, and a service worker keeps the app and the Python runtime available offline.
@@ -97,7 +103,8 @@ Deploys to GitHub Pages with `.github/workflows/pages.yml` (base path `/`, for t
 ```text
 src/
   App.tsx              routes, fixed top bar and tab bar
-  screens/             Home, Skills, Play, Terminal, Record, Done, Onboarding
+  screens/             Home, Skills, Play, Terminal, Machine, Level, Record, Done, Onboarding
+  machine/             departments, levels, SVG machines, progress rules, grading
   components/          TabBar, CodeEditor, Sheet, Icon, LogoMark
   engine/              rating, flow, selector, mastery, xp, goals, coach, store
   curriculum/          concepts, openers, algorithms, theory, trace, debug, drills

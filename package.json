@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "assets": "node scripts/generate-assets.mjs",
     "verify": "node scripts/verify-curriculum.mjs",
+    "verify:machine": "node scripts/verify-machine.mjs",
     "simulate": "node scripts/simulate-engine.mjs"
   },
   "dependencies": {
