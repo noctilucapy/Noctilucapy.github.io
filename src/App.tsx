@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { InstallHint } from './components/InstallHint';
 import { Icon } from './components/Icon';
 import { LogoMark } from './components/LogoMark';
@@ -11,24 +11,38 @@ import { applyResult, chooseStart, freshSave, loadSave, persist, planNext, start
 import type { Save, Settings, Slot } from './engine/types';
 import { setHaptics } from './haptics';
 import { useInstallHint, useViewportMode } from './hooks';
+import { DEPTS } from './machine/depts';
+import { applyPartResult, markIntroSeen, type PartReport } from './machine/progress';
 import { DoneScreen } from './screens/Done';
 import { HomeScreen } from './screens/Home';
+import { LevelScreen } from './screens/LevelScreen';
+import { MachineScreen } from './screens/MachineScreen';
 import { Onboarding } from './screens/Onboarding';
 import { PlayScreen } from './screens/Play';
 import { RecordScreen } from './screens/Record';
 import { SkillsScreen } from './screens/Skills';
 import { TerminalScreen } from './screens/TerminalScreen';
 
-type Route = 'home' | 'play' | 'skills' | 'terminal' | 'record' | 'done';
+type Route = 'home' | 'play' | 'skills' | 'terminal' | 'record' | 'done' | 'machine';
 const ROUTES: Record<string, Route> = { '#/': 'home', '': 'home', '#': 'home', '#/play': 'play', '#/skills': 'skills', '#/terminal': 'terminal', '#/record': 'record', '#/done': 'done' };
-const parseRoute = (): Route => ROUTES[location.hash] ?? 'home';
-const TITLES: Record<Route, string> = { home: 'Noctiluca | Python at the right depth', play: 'Challenge · Noctiluca', skills: 'Skills · Noctiluca', terminal: 'Terminal · Noctiluca', record: 'Record · Noctiluca', done: 'Descent complete · Noctiluca' };
+const parseRoute = (): Route => (location.hash === '#/machine' || location.hash.startsWith('#/machine/') ? 'machine' : ROUTES[location.hash] ?? 'home');
+/** `#/machine`, `#/machine/<dept>` or `#/machine/<dept>/<part>` (parts count from 1 in the address). */
+function parseMachine(hash: string): { dept: number; part: number | null } {
+  const [, , d, p] = hash.split('/');
+  const dept = DEPTS.findIndex((x) => x.id === d);
+  const part = p !== undefined && /^\d+$/.test(p) ? Number(p) - 1 : null;
+  return { dept, part: dept >= 0 ? part : null };
+}
+const TITLES: Record<Route, string> = { home: 'Noctiluca | Python at the right depth', play: 'Challenge · Noctiluca', skills: 'Skills · Noctiluca', terminal: 'Terminal · Noctiluca', machine: 'Machine · Noctiluca', record: 'Record · Noctiluca', done: 'Descent complete · Noctiluca' };
 
 interface Active { pick: Pick; report: Report | null; nextSlot: Slot | null }
 
 export default function App() {
   const [save, setSave] = useState<Save>(() => loadSave());
   const [route, setRoute] = useState<Route>(parseRoute);
+  const [hash, setHash] = useState(() => location.hash);
+  const saveRef = useRef(save);
+  saveRef.current = save;
   const [active, setActive] = useState<Active | null>(null);
   useViewportMode();
   const hint = useInstallHint(route === 'home' && save.start !== null);
@@ -36,7 +50,7 @@ export default function App() {
   useEffect(() => persist(save), [save]);
   useEffect(() => setHaptics(save.settings.haptics), [save.settings.haptics]);
   useEffect(() => {
-    const sync = () => setRoute(parseRoute());
+    const sync = () => { setRoute(parseRoute()); setHash(location.hash); };
     window.addEventListener('hashchange', sync); window.addEventListener('popstate', sync);
     return () => { window.removeEventListener('hashchange', sync); window.removeEventListener('popstate', sync); };
   }, []);
@@ -92,15 +106,26 @@ export default function App() {
     return catalog.concepts.filter((c) => isUnlocked(save, c, by) && isDue(save, c.id)).length;
   }, [save]);
 
+  const mach = useMemo(() => parseMachine(hash), [hash]);
+  const inLevel = route === 'machine' && mach.dept >= 0 && mach.part !== null;
+  /** A solve feeds the same engine as a descent (depth, mastery, XP, streak). Reads the latest save so a fast second solve never overwrites the first. */
+  const onSolvePart = useCallback((o: Outcome): PartReport => {
+    const lv = DEPTS[mach.dept].levels[mach.part ?? 0];
+    const r = applyPartResult(saveRef.current, lv, o);
+    saveRef.current = r.save;
+    setSave(r.save);
+    return r.report;
+  }, [mach]);
+
   const patchSettings = (p: Partial<Settings>) => setSave((s) => ({ ...s, settings: { ...s.settings, ...p } }));
 
   if (save.start === null) {
     return <main className="shell" data-view="start"><Onboarding onChoose={(c) => setSave((s) => chooseStart(s, c))} /></main>;
   }
 
-  const tab: TabId | null = route === 'home' ? 'home' : route === 'skills' ? 'skills' : route === 'record' ? 'record' : route === 'terminal' ? 'terminal' : null;
+  const tab: TabId | null = route === 'home' ? 'home' : route === 'skills' ? 'skills' : route === 'record' ? 'record' : route === 'terminal' ? 'terminal' : route === 'machine' && !inLevel ? 'machine' : null;
   return (
-    <main className="shell" data-view={route}>
+    <main className="shell" data-view={inLevel ? 'level' : route}>
       {(tab || route === 'done') && (
         <header className="topbar">
           <a className="brand" href="#/" style={{ textDecoration: 'none' }}><LogoMark size={28} /><span>NOCTILUCA</span></a>
@@ -114,6 +139,8 @@ export default function App() {
       {route === 'skills' && <SkillsScreen save={save} cat={catalog} onPractice={begin} />}
       {route === 'record' && <RecordScreen save={save} onSettings={patchSettings} onImport={(s) => setSave(s)} onReset={() => { setSave({ ...freshSave(), start: null }); setActive(null); go('#/'); }} />}
       {route === 'terminal' && <TerminalScreen fontSize={save.settings.fontSize} />}
+      {route === 'machine' && !inLevel && <MachineScreen save={save} dept={mach.dept >= 0 ? DEPTS[mach.dept].id : null} onIntro={() => setSave(markIntroSeen)} onService={(c) => begin(c)} />}
+      {route === 'machine' && inLevel && <LevelScreen save={save} dept={mach.dept} part={mach.part ?? 0} onSolve={onSolvePart} onBack={() => go(`#/machine/${DEPTS[mach.dept].id}`)} />}
       {route === 'play' && active && <PlayScreen key={active.pick.ch.id} pick={active.pick} save={save} report={active.report} nextSlot={active.nextSlot} onResult={onResult} onNext={onNext} onSwap={onSwap} onBack={() => go('#/')} />}
       {route === 'done' && (save.session?.done ? <DoneScreen save={save} onAgain={() => begin(null)} onHome={() => go('#/')} /> : <p className="muted" style={{ padding: 40 }}>No finished descent yet.</p>)}
       {tab && <TabBar active={tab} dueCount={dueCount} />}

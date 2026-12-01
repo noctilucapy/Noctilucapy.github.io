@@ -1,3 +1,5 @@
+import type { MachineSave } from '../machine/types';
+
 export type TrackId = 'foundations' | 'data' | 'craft' | 'algorithms' | 'theory';
 export type Format = 'code' | 'debug' | 'trace';
 export type ConceptId = string;
@@ -91,4 +93,6 @@ export interface Save {
   stats: { solved: number; clean: number; hints: number; secs: number; sessions: number; bestStreak: number };
   settings: Settings;
   migrated?: { from: 'v1'; levels: number };
+  /** The Machine game (the Sunken Works). Optional so every older save and backup still loads. */
+  machine?: MachineSave;
 }
