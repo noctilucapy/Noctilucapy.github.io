@@ -6,6 +6,8 @@ import { exportSave, importSave } from '../engine/store';
 import type { Save, Settings } from '../engine/types';
 import { levelOf } from '../engine/xp';
 import { setHaptics, tap } from '../haptics';
+import { TOTAL_PARTS } from '../machine/depts';
+import { partsOnline } from '../machine/progress';
 
 function Spark({ values }: { values: number[] }) {
   if (values.length < 2) return <p className="muted" style={{ padding: 14, fontSize: 14 }}>Solve a few challenges to see your depth over time.</p>;
@@ -48,6 +50,7 @@ export function RecordScreen({ save, onSettings, onImport, onReset }: Props) {
         <div className="stat"><small>Clean solves</small><b>{clean}%</b></div>
         <div className="stat"><small>Best streak</small><b>{save.stats.bestStreak}d</b></div>
         <div className="stat"><small>Time coding</small><b>{hours < 1 ? `${Math.round(hours * 60)}m` : `${hours.toFixed(1)}h`}</b></div>
+        <div className="stat wide"><small>Machine parts online</small><b>{partsOnline(save)}/{TOTAL_PARTS}</b></div>
       </div>
 
       <section className="section"><div className="eyebrow">Depth over time</div><div className="card"><Spark values={hist.map((h) => h.r)} /></div></section>

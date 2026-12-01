@@ -8,6 +8,8 @@ import { ARC } from '../engine/selector';
 import { COACH, moodOf } from '../engine/flow';
 import type { Concept, Save } from '../engine/types';
 import { levelOf } from '../engine/xp';
+import { DEPTS, TOTAL_PARTS } from '../machine/depts';
+import { nextPart, partsOnline } from '../machine/progress';
 
 interface Props { save: Save; concepts: Concept[]; preview: Pick | null; recs: Rec[]; onStart: (focus: string | null) => void }
 
@@ -18,6 +20,7 @@ export function HomeScreen({ save, concepts, preview, recs, onStart }: Props) {
   const idx = s?.idx ?? 0;
   const next = rank.next;
   const mood = moodOf(save.flow);
+  const online = partsOnline(save), up = nextPart(save);
   const goalsLeft = save.goals.list.filter((g) => g.progress < g.target).length;
 
   return (
@@ -39,6 +42,16 @@ export function HomeScreen({ save, concepts, preview, recs, onStart }: Props) {
         <div className="pips" aria-hidden="true">{ARC.map((_, i) => <i key={i} className={i < idx ? 'on' : ''} />)}</div>
         <div className="descent-row"><span className="descent-meta"><span>{s ? `${ARC.length - idx} left` : '5 challenges'}</span><span>~12 min</span></span><span className="descent-go"><Icon name="arrow" size={20} /></span></div>
       </button>
+
+      <a className="card machine-teaser" href="#/machine" aria-label={`The Sunken Works, ${online} of ${TOTAL_PARTS} parts online`}>
+        <span className="mt-ico"><Icon name="gear" size={22} /></span>
+        <span className="mt-body">
+          <b>The Sunken Works</b>
+          <small>{online === 0 ? 'Build a drowned machine in Python, one part at a time.' : up ? `${online} of ${TOTAL_PARTS} parts online. Next: ${DEPTS[up.dept].levels[up.part].title}.` : 'Every machine is running.'}</small>
+          <Meter frac={online / TOTAL_PARTS} />
+        </span>
+        <Icon name="chevron" size={18} />
+      </a>
 
       <section className="section" aria-label="Daily goals">
         <div className="eyebrow"><span>Today's goals</span><span>{goalsLeft === 0 ? 'All done' : `${goalsLeft} left`}</span></div>
