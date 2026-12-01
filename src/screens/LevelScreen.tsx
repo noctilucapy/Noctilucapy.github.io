@@ -7,7 +7,7 @@ import type { Grade } from '../curriculum/grade';
 import type { Outcome } from '../engine/store';
 import type { Save } from '../engine/types';
 import { tap } from '../haptics';
-import { useEditing, useMedia } from '../hooks';
+import { useMedia } from '../hooks';
 import { cancelRun, runPython, runtimeState, subscribeRuntime, warmUp, type RuntimeState } from '../python';
 import { ArtDefs, MachineArt } from '../machine/art';
 import { DEPTS } from '../machine/depts';
@@ -47,11 +47,18 @@ function Panel({ save, dept, part, onSolve, onBack }: Props) {
   const outRef = useRef<HTMLDivElement>(null);
   const started = useRef(Date.now());
   const token = useRef(0);
-  const editing = useEditing();
+  const [coding, setCoding] = useState(false);     // explicit full-screen editor (phones), same as the challenge screens
+  const [taskOpen, setTaskOpen] = useState(false);   // task + hints panel, floats over the editor
+  const [outOpen, setOutOpen] = useState(false);     // full results panel, floats over the editor
+  const slot = useRef<HTMLDivElement>(null);
+  const savedY = useRef(0);
+  const [slotH, setSlotH] = useState(0);
+  const phone = useMedia('(pointer: coarse) and (max-width: 820px)');
   const reduced = useMedia('(prefers-reduced-motion: reduce)');
   const busy = state.kind === 'busy';
   const test = useMemo(() => testFor(lv), [lv]);
   const marks = marksOf(save, dept);
+  const full = coding && phone;
   const lines = code.trim() ? code.replace(/\s+$/, '').split('\n').length : 0;
   const next = part + 1 < d.levels.length ? part + 1 : null;
 
@@ -59,11 +66,32 @@ function Panel({ save, dept, part, onSolve, onBack }: Props) {
   useEffect(() => { warmUp(); window.scrollTo(0, 0); }, []);
   useEffect(() => { const t = window.setTimeout(() => saveDraft(lv.id, code), 400); return () => window.clearTimeout(t); }, [code, lv.id]);
   useEffect(() => () => { token.current++; cancelRun(); }, []);
+  // Lock the page behind the full-screen editor so the code gets the whole screen and nothing reflows while typing.
+  useEffect(() => {
+    document.documentElement.classList.toggle('code-lock', full);
+    return () => document.documentElement.classList.remove('code-lock');
+  }, [full]);
+  useEffect(() => { if (report) closeEditor(); }, [report]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Called straight from a tap: focusing inside the gesture is what makes iOS raise the keyboard. */
+  function openEditor() {
+    if (report || !phone) return;
+    savedY.current = window.scrollY;
+    setSlotH(Math.round(slot.current?.getBoundingClientRect().height ?? 0));
+    editor.current?.focus();
+    setTaskOpen(false); setOutOpen(false); setCoding(true);
+  }
+  function closeEditor() {
+    if (!coding) return;
+    editor.current?.blur();
+    setCoding(false); setTaskOpen(false); setOutOpen(false);
+    requestAnimationFrame(() => window.scrollTo(0, savedY.current));
+  }
 
   async function run() {
     if (busy || report) return;
-    editor.current?.blur();
-    if (!editing) requestAnimationFrame(() => outRef.current?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' }));
+    if (full) setTaskOpen(false); // stay in the editor: the result shows in the strip under the code
+    else { editor.current?.blur(); requestAnimationFrame(() => outRef.current?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' })); }
     const mine = ++token.current;
     setState({ kind: 'busy', text: rt === 'ready' ? 'Running your code' : 'Waking Python. The first launch downloads the runtime' });
     try {
@@ -94,13 +122,39 @@ function Panel({ save, dept, part, onSolve, onBack }: Props) {
   const runKey = <button className="run-mini" onPointerDown={keepFocus} onClick={run} disabled={busy || !!report}><Icon name="play" size={15} solid /> {busy ? 'Running' : 'Run'}</button>;
   const marksNow = report ? marks : marks;
 
+  const outputBody = (
+    <>
+    {state.kind === 'busy' && <pre className="out" aria-live="polite">{state.text}</pre>}
+    {state.kind === 'error' && <pre className="out error" aria-live="polite">{state.text}</pre>}
+    {state.kind === 'idle' && !gr && <pre className="out muted">{lv.checks ? 'Run to test your code against hidden checks.' : 'Run to see what your code prints.'}</pre>}
+    {state.kind === 'idle' && gr && (
+      <>
+        {lv.checks ? (
+          <>
+            <div className="score"><span>{gr.passed} of {gr.total} pass</span><div className="bars">{gr.cases.map((c, i) => <i key={i} className={c.ok ? 'ok' : 'no'} />)}</div></div>
+            {!gr.solved && firstBad >= 0 && (
+              <div className="cases">
+                <div className="case no"><b><Icon name="x" size={13} stroke={2} /></b><code>{gr.cases[firstBad].call}</code></div>
+                <div className="case-detail">expected <i>{gr.cases[firstBad].want}</i><br />got <i>{gr.cases[firstBad].got}</i></div>
+              </div>
+            )}
+            {gr.prints && <pre className="out muted">{gr.prints}</pre>}
+          </>
+        ) : (
+          <>
+            <pre className={`out${gr.solved ? '' : ' muted'}`}>{gr.prints || 'Program finished with no output.'}</pre>
+            {!gr.solved && wrong >= 2 && <pre className="out">{`Expected\n${expectedFor(lv) ?? ''}`}</pre>}
+          </>
+        )}
+      </>
+    )}
+    {!report && wrong >= 3 && <details className="ref"><summary>Stuck? Peek at a solution</summary><pre>{lv.solution}</pre></details>}
+    </>
+  );
+
   return (
-    <div className="workspace play level">
+    <div className="workspace play challenge level">
       <ArtDefs />
-      <div className="focus-bar">
-        <button className="done" onClick={() => editor.current?.blur()}><Icon name="chevron-down" size={18} /> Done</button>
-        <span className="focus-title"><Icon name="gear" size={14} /> <b>{lv.title}</b></span>
-      </div>
 
       <div className="play-bar">
         <button className="back" onClick={onBack}><Icon name="back" size={18} /> {d.name.toUpperCase()}</button>
@@ -150,44 +204,67 @@ function Panel({ save, dept, part, onSolve, onBack }: Props) {
         {hints > 0 && <div className="hints" role="note">{lv.hints.slice(0, hints).map((h, i) => <div className="hint" key={i}><b>{i + 1}/{lv.hints.length}</b><span>{h}</span></div>)}</div>}
       </div>
 
-      <div className="card editor-card">
-        <div className="card-top">
-          <span><Icon name="code" size={14} /> main.py</span>
-          <span className={`rt rt-${rt}`}>{rt === 'ready' ? 'PYTHON READY' : rt === 'loading' ? 'PYTHON WAKING' : 'PYTHON ASLEEP'}</span>
-          <span className="lines">{lines} {lines === 1 ? 'line' : 'lines'}</span>
-          <button className="icon-btn" onClick={() => setCode(lv.starter)} aria-label="Reset code to the starter" disabled={!!report || code === lv.starter}><Icon name="reset" size={16} /></button>
+      <div className="editor-slot" ref={slot} style={full && slotH ? { height: slotH } : undefined}>
+        <div className={`code-shell${full ? ' full' : ''}`} {...(full ? { role: 'dialog', 'aria-label': 'Code editor' } : {})}>
+          {full && (
+            <div className="code-top">
+              <div className="code-bar">
+                <button className="done" onClick={closeEditor}><Icon name="chevron-down" size={18} /> Done</button>
+                <span className="code-title"><b>{lv.title}</b></span>
+                <button className={`code-chip${taskOpen ? ' on' : ''}`} onPointerDown={keepFocus} onClick={() => { setTaskOpen((o) => !o); setOutOpen(false); }} aria-expanded={taskOpen}><Icon name="book" size={16} /> Task</button>
+                <button className={`code-chip${hints ? ' on' : ''}`} onPointerDown={keepFocus} onClick={() => { setTaskOpen((o) => !o); setOutOpen(false); }} aria-label={`Hints, ${hints} of ${lv.hints.length} used`}><Icon name="hint" size={16} /> {hints}/{lv.hints.length}</button>
+              </div>
+              {taskOpen && (
+                <>
+                  <div className="scrim" onPointerDown={keepFocus} onClick={() => setTaskOpen(false)} />
+                  <div className="panel task-panel" role="region" aria-label="Task and hints">
+                    <div className="panel-head"><span className="eyebrow">Task</span><button className="icon-btn" onPointerDown={keepFocus} onClick={() => setTaskOpen(false)} aria-label="Close task"><Icon name="x" size={18} /></button></div>
+                    <Bubble icon={lv.bubble.icon} text={lv.bubble.text} />
+                    <p className="prompt">{lv.task}</p>
+                    {hints > 0 && <div className="hints" role="note">{lv.hints.slice(0, hints).map((h, i) => <div className="hint" key={i}><b>{i + 1}/{lv.hints.length}</b><span>{h}</span></div>)}</div>}
+                    <button className="btn ghost reveal" onPointerDown={keepFocus} onClick={nextHint} disabled={hints >= lv.hints.length}><Icon name="hint" size={17} /> {hints < lv.hints.length ? `Reveal hint ${hints + 1} of ${lv.hints.length}` : 'No more hints'}</button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          <div className="card editor-card">
+            <div className="card-top">
+              <span><Icon name="code" size={14} /> main.py</span>
+              <span className={`rt rt-${rt}`}>{rt === 'ready' ? 'PYTHON READY' : rt === 'loading' ? 'PYTHON WAKING' : 'PYTHON ASLEEP'}</span>
+              <span className="lines">{lines} {lines === 1 ? 'line' : 'lines'}</span>
+              {phone && !report && <button className="expand" onClick={openEditor} aria-label="Open full-screen editor"><Icon name="expand" size={14} /> Edit</button>}
+              <button className="icon-btn" onClick={() => setCode(lv.starter)} aria-label="Reset code to the starter" disabled={!!report || code === lv.starter}><Icon name="reset" size={16} /></button>
+            </div>
+            <div className="editor">
+              <CodeEditor ref={editor} value={code} onChange={setCode} onRun={run} readOnly={!!report} fontSize={save.settings.fontSize} />
+              {phone && !full && !report && <button className="editor-open" onClick={openEditor} aria-label="Open full-screen code editor"><span><Icon name="expand" size={14} /> Tap to write code</span></button>}
+            </div>
+          </div>
+
+          {full && (
+            <div className="code-bottom">
+              {outOpen && (
+                <>
+                  <div className="scrim" onPointerDown={keepFocus} onClick={() => setOutOpen(false)} />
+                  <div className="panel out-panel" role="region" aria-label="Results">{outputBody}</div>
+                </>
+              )}
+              <button className="strip" onPointerDown={keepFocus} onClick={() => { setOutOpen((o) => !o); setTaskOpen(false); }} aria-expanded={outOpen}>
+                <span className={`status ${statusCls}`}>{status}</span>
+                <span className="strip-text">{summary}</span>
+                <Icon name={outOpen ? 'chevron-down' : 'chevron-up'} size={16} />
+              </button>
+              <Accessory editor={editor} action={runKey} />
+            </div>
+          )}
         </div>
-        <div className="editor"><CodeEditor ref={editor} value={code} onChange={setCode} onRun={run} readOnly={!!report} fontSize={save.settings.fontSize} /></div>
       </div>
 
       <div className="card output" ref={outRef}>
         <div className="card-top"><span><Icon name="check" size={14} /> {lv.checks ? 'Hidden checks' : 'Output'}</span><span className={`status ${statusCls}`}>{status}</span></div>
-        {state.kind === 'busy' && <pre className="out" aria-live="polite">{state.text}</pre>}
-        {state.kind === 'error' && <pre className="out error" aria-live="polite">{state.text}</pre>}
-        {state.kind === 'idle' && !gr && <pre className="out muted">{lv.checks ? 'Run to test your code against hidden checks.' : 'Run to see what your code prints.'}</pre>}
-        {state.kind === 'idle' && gr && (
-          <>
-            <pre className="out mc-sum" aria-live="polite">{summary}</pre>
-            {lv.checks ? (
-              <>
-                <div className="score"><span>{gr.passed} of {gr.total} pass</span><div className="bars">{gr.cases.map((c, i) => <i key={i} className={c.ok ? 'ok' : 'no'} />)}</div></div>
-                {!gr.solved && firstBad >= 0 && (
-                  <div className="cases">
-                    <div className="case no"><b><Icon name="x" size={13} stroke={2} /></b><code>{gr.cases[firstBad].call}</code></div>
-                    <div className="case-detail">expected <i>{gr.cases[firstBad].want}</i><br />got <i>{gr.cases[firstBad].got}</i></div>
-                  </div>
-                )}
-                {gr.prints && <pre className="out muted">{gr.prints}</pre>}
-              </>
-            ) : (
-              <>
-                <pre className={`out${gr.solved ? '' : ' muted'} mc-full`}>{gr.prints || 'Program finished with no output.'}</pre>
-                {!gr.solved && wrong >= 2 && <pre className="out mc-full">{`Expected\n${expectedFor(lv) ?? ''}`}</pre>}
-              </>
-            )}
-          </>
-        )}
-        {!report && wrong >= 3 && <details className="ref"><summary>Stuck? Peek at a solution</summary><pre>{lv.solution}</pre></details>}
+        {outputBody}
       </div>
 
       <div className="dock">
@@ -203,7 +280,6 @@ function Panel({ save, dept, part, onSolve, onBack }: Props) {
         </div>
       </div>
 
-      <Accessory editor={editor} action={runKey} />
     </div>
   );
 }
