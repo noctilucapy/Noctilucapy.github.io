@@ -2,11 +2,11 @@ import { Icon, type IconName } from './Icon';
 
 export type TabId = 'home' | 'skills' | 'terminal' | 'machine' | 'record';
 const TABS: Array<{ id: TabId; label: string; icon: IconName; href: string }> = [
-  { id: 'home', label: 'Descent', icon: 'home', href: '#/' },
-  { id: 'skills', label: 'Skills', icon: 'skills', href: '#/skills' },
-  { id: 'terminal', label: 'Terminal', icon: 'terminal', href: '#/terminal' },
-  { id: 'machine', label: 'Machine', icon: 'gear', href: '#/machine' },
-  { id: 'record', label: 'Record', icon: 'record', href: '#/record' },
+  { id: 'home', label: 'Descent', icon: 'home', href: '/' },
+  { id: 'skills', label: 'Skills', icon: 'skills', href: '/skills' },
+  { id: 'terminal', label: 'Terminal', icon: 'terminal', href: '/terminal' },
+  { id: 'machine', label: 'Machine', icon: 'gear', href: '/machine' },
+  { id: 'record', label: 'Record', icon: 'record', href: '/record' },
 ];
 
 export function TabBar({ active, dueCount }: { active: TabId; dueCount: number }) {
