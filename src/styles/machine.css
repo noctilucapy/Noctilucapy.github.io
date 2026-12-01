@@ -101,10 +101,7 @@ a.btn{text-decoration:none}
 .mc-result h3{font:italic 400 32px/1.08 var(--serif);margin:6px 0}
 .mc-result .lead{font-size:14.5px;line-height:1.5;color:var(--fog)}
 .mc-result .mc-next{width:100%;margin-top:16px}
-.mc-sum{display:none}
-html.editing .mc-sum{display:block}
-html.editing .mc-stage,html.editing .mc-result,html.editing .mc-bubble{display:none}
-html.editing .level .output .mc-full{display:none}
+.task-panel .mc-bubble{margin:6px 0 10px}
 
 /* ───── the art ───── */
 .mc-art{display:block;width:100%;height:auto;overflow:visible}
