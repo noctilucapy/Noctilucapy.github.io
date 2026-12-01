@@ -15,6 +15,9 @@ import './styles/play.css';
 import './styles/screens.css';
 import './styles/machine.css';
 
+// Old links looked like /#/machine. Turn them into /machine before the app reads the address.
+if (location.hash.startsWith('#/')) history.replaceState(null, '', location.hash.slice(1));
+
 createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>);
 
 mountIosHaptics();
