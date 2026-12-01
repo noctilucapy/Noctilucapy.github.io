@@ -54,7 +54,7 @@ function Overview({ save, onIntro, onService }: { save: Save; onIntro: () => voi
         <div className="mc-progress-row"><span><b>{on}</b> of {TOTAL_PARTS} parts online</span><span>{Math.round((on / TOTAL_PARTS) * 100)}%</span></div>
         <Meter frac={on / TOTAL_PARTS} thick />
         {next
-          ? <a className="btn primary mc-go" href={`#/machine/${DEPTS[next.dept].id}/${next.part + 1}`}><span><small>{on === 0 ? 'Start here' : 'Continue'}</small>{DEPTS[next.dept].name}, part {next.part + 1}: {DEPTS[next.dept].levels[next.part].title}</span><Icon name="arrow" size={18} /></a>
+          ? <a className="btn primary mc-go" href={`/machine/${DEPTS[next.dept].id}/${next.part + 1}`}><span><small>{on === 0 ? 'Start here' : 'Continue'}</small>{DEPTS[next.dept].name}, part {next.part + 1}: {DEPTS[next.dept].levels[next.part].title}</span><Icon name="arrow" size={18} /></a>
           : <p className="mc-awake"><Icon name="sparkle" size={15} /> Every machine is running. The Works is awake.</p>}
       </div>
 
@@ -73,7 +73,7 @@ function Overview({ save, onIntro, onService }: { save: Save; onIntro: () => voi
               const { x, y } = cellPos(n), open = deptUnlocked(save, n), done = deptDone(save, d), full = deptComplete(save, d);
               const here = next?.dept === n;
               return (
-                <a key={d.id} href={`#/machine/${d.id}`} className={`cell${open ? '' : ' shut'}${full ? ' full' : ''}${here ? ' here' : ''}${rusty[n] ? ' rusty' : ''}`} aria-label={`${d.name}, ${done} of ${d.levels.length} parts online${open ? '' : ', locked'}${rusty[n] ? ', needs service' : ''}`}>
+                <a key={d.id} href={`/machine/${d.id}`} className={`cell${open ? '' : ' shut'}${full ? ' full' : ''}${here ? ' here' : ''}${rusty[n] ? ' rusty' : ''}`} aria-label={`${d.name}, ${done} of ${d.levels.length} parts online${open ? '' : ', locked'}${rusty[n] ? ', needs service' : ''}`}>
                   <rect className="cell-bg" x={x} y={y} width={CELL.w} height={CELL.h} rx={12} />
                   <svg x={x + 4} y={y + 4} width={CELL.w - 8} height={(CELL.w - 8) * 0.625} viewBox="0 0 320 200">
                     <MachineArtInline id={d.id} save={save} n={n} rust={!!rusty[n]} />
@@ -96,7 +96,7 @@ function Overview({ save, onIntro, onService }: { save: Save; onIntro: () => voi
           {DEPTS.map((d, n) => {
             const open = deptUnlocked(save, n), done = deptDone(save, d), rc = rusty[n];
             return (
-              <a key={d.id} className={`card mc-dept${open ? '' : ' shut'}`} href={`#/machine/${d.id}`}>
+              <a key={d.id} className={`card mc-dept${open ? '' : ' shut'}`} href={`/machine/${d.id}`}>
                 <span className="mc-dept-n">{n + 1}</span>
                 <span className="mc-dept-body">
                   <b>{d.name}</b>
@@ -129,7 +129,7 @@ function DeptView({ save, i, onService }: { save: Save; i: number; onService: (c
   const concepts = [...new Set(d.levels.map((l) => CONCEPT_BY_ID[l.concept].name))];
   return (
     <>
-      <div className="mc-crumb"><a className="back" href="#/machine"><Icon name="back" size={18} /> THE WORKS</a><span>{i + 1} OF {DEPTS.length}</span></div>
+      <div className="mc-crumb"><a className="back" href="/machine"><Icon name="back" size={18} /> THE WORKS</a><span>{i + 1} OF {DEPTS.length}</span></div>
       <div className="page-title" style={{ paddingTop: 4 }}>
         <div className="eyebrow">{zoneOf(d)} · depth {lo} to {hi}</div>
         <h1>{d.name}</h1>
@@ -154,7 +154,7 @@ function DeptView({ save, i, onService }: { save: Save; i: number; onService: (c
         <p className="mc-teaser">{lv.task.split('\n')[0]}</p>
         {mk === 'locked'
           ? <button className="btn ghost mc-open" disabled><Icon name="lock" size={16} /> {open ? `Finish part ${sel} first` : 'Department locked'}</button>
-          : <a className="btn primary mc-open" href={`#/machine/${d.id}/${sel + 1}`}>{mk === 'done' ? 'Open again' : 'Open the panel'} <Icon name="arrow" size={17} /></a>}
+          : <a className="btn primary mc-open" href={`/machine/${d.id}/${sel + 1}`}>{mk === 'done' ? 'Open again' : 'Open the panel'} <Icon name="arrow" size={17} /></a>}
       </section>
 
       <section className="section">

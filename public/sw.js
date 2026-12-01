@@ -3,7 +3,7 @@
 //  - Built assets (hashed, immutable): cache first.
 //  - Pyodide runtime on jsDelivr (versioned, immutable): cache first, so Python works offline after first run.
 // Scope-relative, so it works under any base path (e.g. / or /repo/).
-const VERSION = 'v3';
+const VERSION = 'v4';
 const SHELL = `noctiluca-shell-${VERSION}`;
 const RUNTIME = `noctiluca-runtime-${VERSION}`;
 const scope = self.registration.scope;
@@ -36,6 +36,8 @@ async function networkFirst(request) {
   try {
     const response = await fetch(request);
     if (response.ok) cache.put(request, response.clone());
+    // Deep links such as /machine come back as GitHub's 404.html (the same app). Serve the cached app shell so the status never shows.
+    else if (request.mode === 'navigate') return (await cache.match(scope)) || response;
     return response;
   } catch {
     return (await cache.match(request)) || (await cache.match(scope)) || Response.error();
