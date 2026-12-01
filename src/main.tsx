@@ -13,6 +13,7 @@ import './styles/base.css';
 import './styles/home.css';
 import './styles/play.css';
 import './styles/screens.css';
+import './styles/machine.css';
 
 createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>);
 
