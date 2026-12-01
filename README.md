@@ -96,6 +96,8 @@ npm run build      # type check and build into dist/
 npm run assets     # regenerate icons, favicons and iOS splash screens
 ```
 
+Links are clean paths (`/machine`, not `/#/machine`). GitHub Pages has no server routing, so the build copies `dist/index.html` to `dist/404.html` (`scripts/spa-fallback.mjs`) and a refresh on any deep link still opens the app. Old `/#/...` links are redirected on load.
+
 Deploys to GitHub Pages with `.github/workflows/pages.yml` (base path `/`, for the user site `noctilucapy.github.io`).
 
 ## Project map
