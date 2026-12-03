@@ -11,8 +11,8 @@ import { applyResult, chooseStart, freshSave, loadSave, persist, planNext, start
 import type { Save, Settings, Slot } from './engine/types';
 import { setHaptics } from './haptics';
 import { useInstallHint, useViewportMode } from './hooks';
-import { DEPTS } from './machine/depts';
-import { applyPartResult, markIntroSeen, type PartReport } from './machine/progress';
+import { GAME_BY_ID, GAMES } from './machine/games';
+import { applyPartResult, markSeen, type PartReport } from './machine/progress';
 import { DoneScreen } from './screens/Done';
 import { HomeScreen } from './screens/Home';
 import { LevelScreen } from './screens/LevelScreen';
@@ -29,12 +29,16 @@ const ROUTES: Record<string, Route> = { '/': 'home', '/index.html': 'home', '/pl
 /** Clean paths, no hashes: `/machine` is a real address. GitHub Pages serves 404.html (a copy of index.html) for deep links. */
 const cleanPath = (p: string): string => p.replace(/\/+$/, '') || '/';
 const parseRoute = (): Route => { const p = cleanPath(location.pathname); return p === '/machine' || p.startsWith('/machine/') ? 'machine' : ROUTES[p] ?? 'notfound'; };
-/** `/machine`, `/machine/<dept>` or `/machine/<dept>/<part>` (parts count from 1 in the address). */
-function parseMachine(path: string): { dept: number; part: number | null } {
-  const [, , d, p] = cleanPath(path).split('/');
-  const dept = DEPTS.findIndex((x) => x.id === d);
-  const part = p !== undefined && /^\d+$/.test(p) ? Number(p) - 1 : null;
-  return { dept, part: dept >= 0 ? part : null };
+/** `/machine` (game picker), `/machine/<game>` (an episode), `/machine/<game>/<dept>[/<part>]`.
+ *  The first episode keeps its older addresses too: `/machine/<dept>[/<part>]`. Parts count from 1 in the address. */
+function parseMachine(path: string): { game: string | null; dept: number; part: number | null } {
+  const seg = cleanPath(path).split('/').slice(2);
+  if (seg.length === 0) return { game: null, dept: -1, part: null };
+  const g = GAMES.find((x) => x.slug === seg[0]);
+  const [gm, rest] = g ? [g, seg.slice(1)] : [GAMES[0], seg];
+  const dept = rest[0] === undefined ? -1 : gm.depts.findIndex((x) => x.id === rest[0]);
+  const part = rest[1] !== undefined && /^\d+$/.test(rest[1]) ? Number(rest[1]) - 1 : null;
+  return { game: gm.id, dept, part: dept >= 0 ? part : null };
 }
 const TITLES: Record<Route, string> = { home: 'Noctiluca | Python at the right depth', play: 'Challenge · Noctiluca', skills: 'Skills · Noctiluca', terminal: 'Terminal · Noctiluca', machine: 'Machine · Noctiluca', notfound: 'Page not found · Noctiluca', record: 'Record · Noctiluca', done: 'Descent complete · Noctiluca' };
 
@@ -125,7 +129,7 @@ export default function App() {
   const inLevel = route === 'machine' && mach.dept >= 0 && mach.part !== null;
   /** A solve feeds the same engine as a descent (depth, mastery, XP, streak). Reads the latest save so a fast second solve never overwrites the first. */
   const onSolvePart = useCallback((o: Outcome): PartReport => {
-    const lv = DEPTS[mach.dept].levels[mach.part ?? 0];
+    const lv = GAME_BY_ID[mach.game ?? 'works'].depts[mach.dept].levels[mach.part ?? 0];
     const r = applyPartResult(saveRef.current, lv, o);
     saveRef.current = r.save;
     setSave(r.save);
@@ -163,8 +167,8 @@ export default function App() {
       {route === 'skills' && <SkillsScreen save={save} cat={catalog} onPractice={begin} />}
       {route === 'record' && <RecordScreen save={save} onSettings={patchSettings} onImport={(s) => setSave(s)} onReset={() => { setSave({ ...freshSave(), start: null }); setActive(null); go('/'); }} />}
       {route === 'terminal' && <TerminalScreen fontSize={save.settings.fontSize} />}
-      {route === 'machine' && !inLevel && <MachineScreen save={save} dept={mach.dept >= 0 ? DEPTS[mach.dept].id : null} onIntro={() => setSave(markIntroSeen)} onService={(c) => begin(c)} />}
-      {route === 'machine' && inLevel && <LevelScreen save={save} dept={mach.dept} part={mach.part ?? 0} onSolve={onSolvePart} onBack={() => go(`/machine/${DEPTS[mach.dept].id}`)} />}
+      {route === 'machine' && !inLevel && <MachineScreen save={save} dept={mach.dept >= 0 ? GAME_BY_ID[mach.game ?? 'works'].depts[mach.dept].id : null} game={mach.game} onIntro={(id) => setSave((s) => markSeen(s, id))} onService={(c) => begin(c)} />}
+      {route === 'machine' && inLevel && <LevelScreen save={save} game={mach.game ?? 'works'} dept={mach.dept} part={mach.part ?? 0} onSolve={onSolvePart} onBack={() => go(`${GAME_BY_ID[mach.game ?? 'works'].base}/${GAME_BY_ID[mach.game ?? 'works'].depts[mach.dept].id}`)} />}
       {route === 'play' && active && <PlayScreen key={active.pick.ch.id} pick={active.pick} save={save} report={active.report} nextSlot={active.nextSlot} onResult={onResult} onNext={onNext} onSwap={onSwap} onBack={() => go('/')} />}
       {route === 'done' && (save.session?.done ? <DoneScreen save={save} onAgain={() => begin(null)} onHome={() => go('/')} /> : <p className="muted" style={{ padding: 40 }}>No finished descent yet.</p>)}
       {tab && <TabBar active={tab} dueCount={dueCount} />}
