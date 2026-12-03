@@ -8,33 +8,36 @@ import type { Outcome } from '../engine/store';
 import type { Save } from '../engine/types';
 import { tap } from '../haptics';
 import { useMedia } from '../hooks';
-import { cancelRun, runPython, runtimeState, subscribeRuntime, warmUp, type RuntimeState } from '../python';
+import { cancelRun, execPython, runPython, runtimeState, subscribeRuntime, warmUp, type RuntimeState } from '../python';
 import { ArtDefs, MachineArt } from '../machine/art';
-import { DEPTS } from '../machine/depts';
+import { GAMES } from '../machine/games';
+import '../machine/pit-art';
+import { boutProgram } from '../machine/referee';
+import { BoutStage, type Bout } from '../machine/Fighter';
 import { clearDraft, loadDraft, saveDraft } from '../machine/drafts';
 import { expectedFor, gradeLevel, testFor } from '../machine/grading';
 import { Bubble } from '../machine/Pieces';
 import { isPartDone, marksOf, type PartReport } from '../machine/progress';
 
 type RunState = { kind: 'idle' } | { kind: 'busy'; text: string } | { kind: 'error'; text: string };
-interface Props { save: Save; dept: number; part: number; onSolve: (outcome: Outcome) => PartReport; onBack: () => void }
+interface Props { save: Save; game: string; dept: number; part: number; onSolve: (outcome: Outcome) => PartReport; onBack: () => void }
 
 /** One part of one machine: the machine on top, the job and the editor below. Solve it and the part above starts to work. */
-export function LevelScreen({ save, dept, part, onSolve, onBack }: Props) {
-  const d = DEPTS[dept], lv = d?.levels[part];
-  if (!d || !lv) return <p className="muted" style={{ padding: 40 }}>That part does not exist. <a href="/machine">Back to the Works</a></p>;
-  const marks = marksOf(save, dept);
+export function LevelScreen({ save, game, dept, part, onSolve, onBack }: Props) {
+  const g = GAMES.find((x) => x.id === game) ?? GAMES[0], d = g.depts[dept], lv = d?.levels[part];
+  if (!d || !lv) return <p className="muted" style={{ padding: 40 }}>That part does not exist. <a href={`/machine/${g.slug}`}>Back to {g.mapLabel}</a></p>;
+  const marks = marksOf(save, dept, g.depts);
   if (marks[part] === 'locked') {
     return (
       <div className="workspace play level"><div className="play-bar"><button className="back" onClick={onBack}><Icon name="back" size={18} /> {d.name.toUpperCase()}</button></div>
         <div className="head"><div className="eyebrow">Locked</div><h1>{lv.title}</h1><p className="prompt">Build the earlier parts first. Machines wake in order.</p></div></div>
     );
   }
-  return <Panel key={lv.id} save={save} dept={dept} part={part} onSolve={onSolve} onBack={onBack} />;
+  return <Panel key={lv.id} save={save} game={game} dept={dept} part={part} onSolve={onSolve} onBack={onBack} />;
 }
 
-function Panel({ save, dept, part, onSolve, onBack }: Props) {
-  const d = DEPTS[dept], lv = d.levels[part], concept = CONCEPT_BY_ID[lv.concept];
+function Panel({ save, game, dept, part, onSolve, onBack }: Props) {
+  const g = GAMES.find((x) => x.id === game) ?? GAMES[0], d = g.depts[dept], lv = d.levels[part], concept = CONCEPT_BY_ID[lv.concept];
   const already = isPartDone(save, lv.id);
   const [code, setCode] = useState(() => loadDraft(lv.id) ?? lv.starter);
   const [hints, setHints] = useState(0);
@@ -42,6 +45,7 @@ function Panel({ save, dept, part, onSolve, onBack }: Props) {
   const [state, setState] = useState<RunState>({ kind: 'idle' });
   const [gr, setGr] = useState<Grade | null>(null);
   const [report, setReport] = useState<PartReport | null>(null);
+  const [bout, setBout] = useState<Bout | null>(null);   // the fight your code produced, played on the stage
   const [rt, setRt] = useState<RuntimeState>(runtimeState());
   const editor = useRef<EditorHandle>(null);
   const outRef = useRef<HTMLDivElement>(null);
@@ -57,7 +61,7 @@ function Panel({ save, dept, part, onSolve, onBack }: Props) {
   const reduced = useMedia('(prefers-reduced-motion: reduce)');
   const busy = state.kind === 'busy';
   const test = useMemo(() => testFor(lv), [lv]);
-  const marks = marksOf(save, dept);
+  const marks = marksOf(save, dept, g.depts);
   const full = coding && phone;
   const lines = code.trim() ? code.replace(/\s+$/, '').split('\n').length : 0;
   const next = part + 1 < d.levels.length ? part + 1 : null;
@@ -99,6 +103,7 @@ function Panel({ save, dept, part, onSolve, onBack }: Props) {
       if (mine !== token.current) return;
       const g = gradeLevel(lv, r.actual, expectedFor(lv) ?? r.expected);
       setGr(g); setState({ kind: 'idle' });
+      if (lv.bout) void watch(mine);
       if (g.solved) {
         tap(18);
         const rep = onSolve({ solved: true, gaveUp: false, wrong, hints, secs: Math.min(3600, Math.round((Date.now() - started.current) / 1000)), code });
@@ -113,6 +118,15 @@ function Panel({ save, dept, part, onSolve, onBack }: Props) {
       setState({ kind: 'error', text: m === 'TIMEOUT_RUN' ? 'That ran for too long. Check for a loop that never ends, or a search that walks every item.' : m === 'TIMEOUT_LOAD' || m === 'START_FAILED' ? 'Python could not load. Check your connection and tap Run again.' : m });
     }
   }
+  /** Plays the learner's own fighters. Runs the same code again with the referee appended, so no part of the game is faked. */
+  async function watch(mine: number) {
+    try {
+      const r = await execPython(boutProgram(code, lv.bout!), '');
+      if (mine !== token.current) return;
+      const line = r.output.split('\n').find((x) => x.startsWith('@@BOUT'));
+      if (line && !r.error) { setBout(JSON.parse(line.slice(6)) as Bout); if (phone) setOutOpen(true); } else setBout(null);
+    } catch { /* cancelled or failed: the checks above already told the story */ }
+  }
   const nextHint = () => { if (hints < lv.hints.length) { tap(); setHints((h) => h + 1); } };
   const firstBad = gr?.cases.findIndex((c) => !c.ok) ?? -1;
   const lastLine = (t: string) => t.split('\n').map((l) => l.trim()).filter(Boolean).pop() ?? t;
@@ -124,6 +138,7 @@ function Panel({ save, dept, part, onSolve, onBack }: Props) {
 
   const outputBody = (
     <>
+    {bout && <BoutStage bout={bout} />}
     {state.kind === 'busy' && <pre className="out" aria-live="polite">{state.text}</pre>}
     {state.kind === 'error' && <pre className="out error" aria-live="polite">{state.text}</pre>}
     {state.kind === 'idle' && !gr && <pre className="out muted">{lv.checks ? 'Run to test your code against hidden checks.' : 'Run to see what your code prints.'}</pre>}
@@ -187,8 +202,8 @@ function Panel({ save, dept, part, onSolve, onBack }: Props) {
           <div className="note"><b>Worth remembering</b>{lv.tip}</div>
           <details className="ref"><summary>Reference solution</summary><pre>{lv.solution}</pre></details>
           {next !== null
-            ? <a className="btn primary mc-next" href={`/machine/${d.id}/${next + 1}`}>Next: {d.levels[next].title} <Icon name="arrow" size={17} /></a>
-            : <a className="btn primary mc-next" href={report.deptComplete && !report.allOnline ? '/machine' : '/machine'}>{report.allOnline ? 'See the whole Works' : 'Back to the Works'} <Icon name="arrow" size={17} /></a>}
+            ? <a className="btn primary mc-next" href={`${g.base}/${d.id}/${next + 1}`}>Next: {d.levels[next].title} <Icon name="arrow" size={17} /></a>
+            : <a className="btn primary mc-next" href={`/machine/${g.slug}`}>{report.allOnline ? `See all of ${g.mapLabel}` : `Back to ${g.mapLabel}`} <Icon name="arrow" size={17} /></a>}
         </div>
       )}
 
@@ -270,7 +285,7 @@ function Panel({ save, dept, part, onSolve, onBack }: Props) {
       <div className="dock">
         <div className="actions">
           {report
-            ? <a className="btn primary run" href={next !== null ? `/machine/${d.id}/${next + 1}` : '/machine'}>{next !== null ? 'Next part' : 'Back to the Works'} <Icon name="arrow" size={17} /></a>
+            ? <a className="btn primary run" href={next !== null ? `${g.base}/${d.id}/${next + 1}` : `/machine/${g.slug}`}>{next !== null ? 'Next part' : `Back to ${g.mapLabel}`} <Icon name="arrow" size={17} /></a>
             : (
               <>
                 <button className="btn ghost" onClick={nextHint} disabled={hints >= lv.hints.length} aria-label="Reveal the next hint"><Icon name="hint" size={17} /> {hints}/{lv.hints.length}</button>
