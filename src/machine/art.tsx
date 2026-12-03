@@ -7,8 +7,8 @@ import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 export type PartMark = 'locked' | 'now' | 'done';
 
 /** Rotate or scale around a point in the scene, not around the shape's own box. */
-const o = (x: number, y: number, extra?: CSSProperties): CSSProperties => ({ transformOrigin: `${x}px ${y}px`, transformBox: 'view-box', ...extra });
-const t = (s: number, delay = 0): CSSProperties => ({ animationDuration: `${s}s`, animationDelay: `${delay}s` });
+export const o = (x: number, y: number, extra?: CSSProperties): CSSProperties => ({ transformOrigin: `${x}px ${y}px`, transformBox: 'view-box', ...extra });
+export const t = (s: number, delay = 0): CSSProperties => ({ animationDuration: `${s}s`, animationDelay: `${delay}s` });
 
 const gearD = (cx: number, cy: number, r: number, n: number, d = 5) => {
   const f = (rad: number, a: number) => `${(cx + rad * Math.cos(a)).toFixed(1)} ${(cy + rad * Math.sin(a)).toFixed(1)}`;
@@ -16,11 +16,11 @@ const gearD = (cx: number, cy: number, r: number, n: number, d = 5) => {
   for (let i = 0; i < n; i++) { const a = (i / n) * 2 * Math.PI, w = Math.PI / n; pts.push(f(r, a - w * 0.5), f(r + d, a - w * 0.28), f(r + d, a + w * 0.28), f(r, a + w * 0.5)); }
   return `M${pts.join('L')}Z`;
 };
-const Rivets = ({ pts }: { pts: Array<[number, number]> }) => <>{pts.map(([x, y], i) => <circle key={i} className="st rv" cx={x} cy={y} r={1.3} />)}</>;
+export const Rivets = ({ pts }: { pts: Array<[number, number]> }) => <>{pts.map(([x, y], i) => <circle key={i} className="st rv" cx={x} cy={y} r={1.3} />)}</>;
 /** A part's drawing is a rough (hand-wobbled) static layer plus an unfiltered moving layer. */
-const P = ({ s, m }: { s: ReactNode; m?: ReactNode }) => <><g className="rough">{s}</g>{m && <g>{m}</g>}</>;
+export const P = ({ s, m }: { s: ReactNode; m?: ReactNode }) => <><g className="rough">{s}</g>{m && <g>{m}</g>}</>;
 
-type Scene = { frame: ReactNode; parts: ReactNode[]; hits: Array<[number, number, number, number]> };
+export type Scene = { frame: ReactNode; parts: ReactNode[]; hits: Array<[number, number, number, number]> };
 
 const boiler = (): Scene => ({
   frame: <><rect className="st" x={58} y={78} width={166} height={72} rx={30} /><path className="st" d="M20 176H300M44 176v-16M236 176v-16" /><Rivets pts={[[84, 84], [196, 84], [84, 144], [196, 144]]} /></>,
@@ -163,7 +163,7 @@ const core = (): Scene => ({
   ],
 });
 
-const SCENES: Record<string, () => Scene> = { boiler, sonar, conveyor, stores, forge, archive, foundry, loom, core };
+export const SCENES: Record<string, () => Scene> = { boiler, sonar, conveyor, stores, forge, archive, foundry, loom, core };
 
 export interface ArtProps {
   id: string;

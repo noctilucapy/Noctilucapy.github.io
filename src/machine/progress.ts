@@ -6,7 +6,8 @@ import { scoreOf, type Outcome } from '../engine/store';
 import type { Save } from '../engine/types';
 import { baseXp, levelOf } from '../engine/xp';
 import type { PartMark } from './art';
-import { bandOf, DEPTS, TOTAL_PARTS } from './depts';
+import { bandOf, DEPTS } from './depts';
+import { ALL_DEPTS, episodeOf } from './games';
 import type { Dept, Level, MachineSave } from './types';
 
 /* The game is not a side show. Every part belongs to an app concept and a depth, and a solve updates the same
@@ -16,24 +17,26 @@ import type { Dept, Level, MachineSave } from './types';
 const EMPTY: MachineSave = { done: {}, intro: false };
 export const machineOf = (s: Save): MachineSave => s.machine ?? EMPTY;
 export const isPartDone = (s: Save, id: string): boolean => !!machineOf(s).done[id];
-export const partsOnline = (s: Save): number => DEPTS.reduce((n, d) => n + deptDone(s, d), 0);
+/** Every function here takes the episode's departments as its last argument and defaults to the first episode, the Sunken Works. */
+export const partsOnline = (s: Save, ds: Dept[] = DEPTS): number => ds.reduce((n, d) => n + deptDone(s, d), 0);
+export const totalParts = (ds: Dept[] = DEPTS): number => ds.reduce((n, d) => n + d.levels.length, 0);
 export const deptDone = (s: Save, d: Dept): number => d.levels.filter((l) => isPartDone(s, l.id)).length;
 export const deptComplete = (s: Save, d: Dept): boolean => deptDone(s, d) === d.levels.length;
-export const allOnline = (s: Save): boolean => partsOnline(s) === TOTAL_PARTS;
+export const allOnline = (s: Save, ds: Dept[] = DEPTS): boolean => partsOnline(s, ds) === totalParts(ds);
 
 /** A department opens once the one before it is fully online, or once the learner's depth shows they are already past its start. */
-export function deptUnlocked(s: Save, i: number): boolean {
+export function deptUnlocked(s: Save, i: number, ds: Dept[] = DEPTS): boolean {
   if (i === 0) return true;
-  return deptComplete(s, DEPTS[i - 1]) || s.g.r >= bandOf(DEPTS[i])[0] + 250;
+  return deptComplete(s, ds[i - 1]) || s.g.r >= bandOf(ds[i])[0] + 250;
 }
 /** Why a department is closed, in words. */
-export function lockReason(i: number): string {
-  return `Bring ${DEPTS[i - 1].name} fully online, or reach depth ${bandOf(DEPTS[i])[0] + 250}.`;
+export function lockReason(i: number, ds: Dept[] = DEPTS, verb = 'online'): string {
+  return `Bring ${ds[i - 1].name} fully ${verb}, or reach depth ${bandOf(ds[i])[0] + 250}.`;
 }
 
 /** Parts are built in order inside a department. */
-export function marksOf(s: Save, i: number): PartMark[] {
-  const d = DEPTS[i], open = deptUnlocked(s, i);
+export function marksOf(s: Save, i: number, ds: Dept[] = DEPTS): PartMark[] {
+  const d = ds[i], open = deptUnlocked(s, i, ds);
   let nowGiven = false;
   return d.levels.map((l) => {
     if (isPartDone(s, l.id)) return 'done';
@@ -43,17 +46,17 @@ export function marksOf(s: Save, i: number): PartMark[] {
 }
 
 /** The next part to build: the first open department with something left. Null when the whole Works is awake. */
-export function nextPart(s: Save): { dept: number; part: number } | null {
-  for (let i = 0; i < DEPTS.length; i++) {
-    if (!deptUnlocked(s, i)) continue;
-    const p = marksOf(s, i).indexOf('now');
+export function nextPart(s: Save, ds: Dept[] = DEPTS): { dept: number; part: number } | null {
+  for (let i = 0; i < ds.length; i++) {
+    if (!deptUnlocked(s, i, ds)) continue;
+    const p = marksOf(s, i, ds).indexOf('now');
     if (p >= 0) return { dept: i, part: p };
   }
   return null;
 }
 
 /** Rust: a department that has been used, whose concepts are now due for review in a normal descent. */
-export function rustyConcept(s: Save, d: Dept): string | null {
+export function rustyConcept(s: Save, d: Dept, _ds: Dept[] = DEPTS): string | null {
   if (deptDone(s, d) === 0) return null;
   const today = dayNumber(dayKey());
   return [...new Set(d.levels.filter((l) => isPartDone(s, l.id)).map((l) => l.concept))].find((c) => isDue(s, c, today)) ?? null;
@@ -70,7 +73,7 @@ export function applyPartResult(save: Save, lv: Level, o: Outcome, now = Date.no
   const concept = CONCEPT_BY_ID[lv.concept];
   const m = machineOf(save);
   const rank0 = rankOf(save.g.r);
-  const base = { first: false, xp: 0, score: 1, ratingBefore: Math.round(save.g.r), ratingAfter: Math.round(save.g.r), rank: rank0.name, rankUp: false, conceptName: concept.name, conceptBefore: masteryFrac(save, concept), conceptAfter: masteryFrac(save, concept), levelUp: null, deptComplete: false, allOnline: allOnline(save) };
+  const base = { first: false, xp: 0, score: 1, ratingBefore: Math.round(save.g.r), ratingAfter: Math.round(save.g.r), rank: rank0.name, rankUp: false, conceptName: concept.name, conceptBefore: masteryFrac(save, concept), conceptAfter: masteryFrac(save, concept), levelUp: null, deptComplete: false, allOnline: false };
   if (!o.solved || m.done[lv.id]) return { save, report: base };
 
   const today = dayNumber(dayKey(new Date(now))), day = dayKey(new Date(now));
@@ -92,17 +95,20 @@ export function applyPartResult(save: Save, lv: Level, o: Outcome, now = Date.no
     stats: { ...save.stats, solved: save.stats.solved + 1, clean: save.stats.clean + (clean ? 1 : 0), hints: save.stats.hints + o.hints, secs: save.stats.secs + o.secs, bestStreak: Math.max(save.stats.bestStreak, days) },
     history: [...save.history, { t: now, d: lv.d, score, concept: lv.concept, xp, secs: o.secs, r: Math.round(g.r) }].slice(-300),
   };
-  const dept = DEPTS.find((d) => d.levels.some((l) => l.id === lv.id))!;
+  const dept = ALL_DEPTS.find((d) => d.levels.some((l) => l.id === lv.id))!, eps = episodeOf(lv.id);
   const lvBefore = levelOf(save.xp).level, lvAfter = levelOf(next.xp).level;
   return {
     save: next,
     report: {
       first: true, xp, score, ratingBefore: Math.round(save.g.r), ratingAfter: Math.round(g.r), rank: rankOf(g.r).name, rankUp: rankOf(g.r).index > rank0.index,
       conceptName: concept.name, conceptBefore: base.conceptBefore, conceptAfter: masteryFrac(next, concept), levelUp: lvAfter > lvBefore ? lvAfter : null,
-      deptComplete: deptComplete(next, dept), allOnline: allOnline(next),
+      deptComplete: deptComplete(next, dept), allOnline: allOnline(next, eps),
     },
   };
 }
 
 export const markIntroSeen = (s: Save): Save => ({ ...s, machine: { ...machineOf(s), intro: true } });
+/** Per-episode intro flag. The first episode keeps its original `intro` field so older saves stay valid. */
+export const introSeen = (s: Save, game: string): boolean => (game === 'works' ? !!machineOf(s).intro : !!machineOf(s).seen?.[game]);
+export const markSeen = (s: Save, game: string): Save => (game === 'works' ? markIntroSeen(s) : { ...s, machine: { ...machineOf(s), seen: { ...machineOf(s).seen, [game]: true } } });
 export const zoneOf = (d: Dept): string => rankOf(clamp((bandOf(d)[0] + bandOf(d)[1]) / 2, 0, 2300)).name;

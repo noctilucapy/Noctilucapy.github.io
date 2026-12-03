@@ -18,6 +18,10 @@ export interface Level {
   /** Python placed before the checks (helpers, decorated functions). Not shown to the learner. */
   setup?: string;
   hints: [string, string, string];
+  /** Optional. A Python expression (run after the learner's code and the referee) that returns a bout, so the Pit can play the fight. */
+  bout?: string;
+  /** Free-form part: the checks are rules that must all be True, so any design that follows them passes (used for the learner's own game). */
+  free?: boolean;
   tip: string;
   /** The app concept this part trains. Results feed the same depth, mastery and XP engine as a descent. */
   concept: ConceptId;
@@ -37,4 +41,5 @@ export interface Dept {
 
 /** Stored inside the main save, so backup, restore and reset cover the game with no extra code. */
 export interface PartRecord { t: number; score: number; hints: number; wrong: number; secs: number }
-export interface MachineSave { done: Record<string, PartRecord>; intro: boolean }
+/** `intro` is the first episode's flag (kept for old saves). `seen` holds the intro flag of every later episode, by game id. */
+export interface MachineSave { done: Record<string, PartRecord>; intro: boolean; seen?: Record<string, boolean> }

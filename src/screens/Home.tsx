@@ -43,7 +43,7 @@ export function HomeScreen({ save, concepts, preview, recs, onStart }: Props) {
         <div className="descent-row"><span className="descent-meta"><span>{s ? `${ARC.length - idx} left` : '5 challenges'}</span><span>~12 min</span></span><span className="descent-go"><Icon name="arrow" size={20} /></span></div>
       </button>
 
-      <a className="card machine-teaser" href="/machine" aria-label={`The Sunken Works, ${online} of ${TOTAL_PARTS} parts online`}>
+      <a className="card machine-teaser" href="/machine/works" aria-label={`The Sunken Works, ${online} of ${TOTAL_PARTS} parts online`}>
         <span className="mt-ico"><Icon name="gear" size={22} /></span>
         <span className="mt-body">
           <b>The Sunken Works</b>
