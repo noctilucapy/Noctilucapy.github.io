@@ -73,11 +73,21 @@ Add a challenge in `src/curriculum/*.ts`, then run `npm run verify` to bake its 
 
 A free scratchpad for any Python. Optional `input()` lines, a console, example snippets, and your code is saved on the device. Nothing there changes your depth or XP.
 
-## Machine (the project game)
+## Machine (the project games)
 
 **The Sunken Works** is a second way to practise: one drowned company of nine departments (Boiler Room, Sonar Deck, Conveyor Hall, Cold Stores, Tool Forge, Archive, Mind Foundry, Wire Loom, The Core) and 37 parts, from `print("hello")` to dynamic programming and game-tree search. Each part is a small Python job with hidden checks. While a part is waiting it is drawn bold; when your code passes, it switches on and its SVG animation starts. Hints and stories are thought bubbles, after Machinarium.
 
 It shares the engine with descents: every first solve updates depth, concept mastery, XP and streak (at 0.6 weight), and a department whose concepts are due for review starts to rust, with a one tap Service that opens a focused descent. Progress is stored in the main save, so Backup and Reset cover it. Run `npm run verify:machine` after editing `src/machine/levels-*.ts`.
+
+### Episodes
+
+The Machine tab opens on a game picker. Each episode is a separate game with its own story, departments and art: **Episode 1, The Sunken Works** (nine machines) and **Episode 2, The Pit** (build a pixel fighter in Python, then bosses, then a game of your own). They share the level panel, grading, engine and save.
+
+Addresses: `/machine` (picker), `/machine/<game>` (an episode), `/machine/<game>/<department>/<part>`. Old Sunken Works links such as `/machine/boiler/1` still work.
+
+**The Pit.** Learners write the fighter as data, then the rules, then classes, spells and strategy, then bosses (arithmetic, brute force, seeded luck, pattern spotting), and finish in Cartridge Bay by shipping a balanced game of their own. Parts that set `bout` replay the learner's own fighters on a pixel stage: `src/machine/referee.ts` runs after their code and looks for `hero`, `damage(att, dfn)` and `act(me, foe, n)` by name, falling back to plain rules for anything not written yet. A move named like "kick", "guard" or "fireball" picks the animation. Parts marked `free` are checked by rules that must all be True, so any design passes.
+
+**Adding an episode.** Write its departments (`levels-<name>-*.ts`), register art scenes (see `pit-art.tsx`), and add one entry to `GAMES` in `src/machine/games.ts`. No screen changes. Level ids must be unique across episodes. Run `npm run verify:machine`: it checks every reference solution, bakes the expected outputs, and plays every bout.
 
 ## Install on your phone
 
@@ -106,7 +116,7 @@ Deploys to GitHub Pages with `.github/workflows/pages.yml` (base path `/`, for t
 src/
   App.tsx              routes, fixed top bar and tab bar
   screens/             Home, Skills, Play, Terminal, Machine, Level, Record, Done, Onboarding
-  machine/             departments, levels, SVG machines, progress rules, grading
+  machine/             episodes (games.ts), departments, levels, SVG machines, pixel fighters, referee, progress rules, grading
   components/          TabBar, CodeEditor, Sheet, Icon, LogoMark
   engine/              rating, flow, selector, mastery, xp, goals, coach, store
   curriculum/          concepts, openers, algorithms, theory, trace, debug, drills
