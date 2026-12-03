@@ -3,7 +3,7 @@
 //  - Built assets (hashed, immutable): cache first.
 //  - Pyodide runtime on jsDelivr (versioned, immutable): cache first, so Python works offline after first run.
 // Scope-relative, so it works under any base path (e.g. / or /repo/).
-const VERSION = 'v4';
+const VERSION = 'v5';
 const SHELL = `noctiluca-shell-${VERSION}`;
 const RUNTIME = `noctiluca-runtime-${VERSION}`;
 const scope = self.registration.scope;
