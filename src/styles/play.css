@@ -24,7 +24,9 @@
 
 .editor-card .card-top .lines{margin-left:auto;font-weight:400}
 .rt{font-weight:400}
-.rt::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--ash);display:inline-block;margin-right:7px}
+@media(max-width:420px){.editor-card .card-top{gap:8px;letter-spacing:.08em}}
+.rt{white-space:nowrap}
+.rt::before{content:"";flex:none;box-sizing:border-box;width:6px;height:6px;aspect-ratio:1;border-radius:50%;background:var(--ash)}
 .rt-ready::before{background:var(--ok)}.rt-loading::before{background:var(--warn)}
 .editor{border-bottom:1.5px solid transparent;transition:border-color .2s}
 .editor:focus-within{border-bottom-color:var(--bone)}
